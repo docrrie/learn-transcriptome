@@ -5,3 +5,4 @@ renv/
 .Rprofile
 
 .vscode/
+.claude/

@@ -15,25 +15,7 @@ read_GEO <- function(series) {
   expr <- exprs(eSet)
   pd <- pData(eSet)
 
-  probe_symbol <- mapIds(
-    hugene10sttranscriptcluster.db,
-    keys = rownames(expr),
-    column = "SYMBOL",
-    keytype = "PROBEID",
-    multiVals = "first"
-  )
-
-  symbol <- unname(probe_symbol[rownames(expr)])
-  keep <- !is.na(symbol)
-  expr_anno <- expr[keep, , drop = FALSE]
-  rownames(expr_anno) <- unname(probe_symbol[keep])
-
-  expr_g <- avereps(
-    expr_anno,
-    ID = rownames(expr_anno)
-  )
-
-  return(list(expr_g, pd))
+  return(list(expr, pd))
 }
 
 GSE_32537 <- read_GEO("GSE32537")
@@ -45,7 +27,7 @@ expr_110147 <- GSE_110147[[1]]
 pd_110147 <- GSE_110147[[2]]
 
 
-# organize data
+# organize expression data
 common <- intersect(
   rownames(expr_32537),
   rownames(expr_110147)
@@ -59,11 +41,12 @@ expr_combined <- cbind(
   expr_110147_common
 )
 
+
+# organize sample info
 batch <- factor(c(
   rep("GSE32537", ncol(expr_32537_common)),
   rep("GSE110147", ncol(expr_110147_common))
 ))
-
 
 lookup <- c(
   "IPF/UIP" = "case",
@@ -85,22 +68,38 @@ sample_info <- data.frame(
 
 sample_info <- na.omit(sample_info)
 
-expr_combined <- expr_combined[,
-  colnames(expr_combined) %in% rownames(sample_info),
-  drop = FALSE
-]
+
+# probe to symbol
+probe_symbol <- mapIds(
+  hugene10sttranscriptcluster.db,
+  keys = rownames(expr_combined),
+  column = "SYMBOL",
+  keytype = "PROBEID",
+  multiVals = "first"
+)
+
+symbol <- unname(probe_symbol[rownames(expr_combined)])
+keep <- !is.na(symbol)
+expr_anno <- expr_combined[keep, , drop = FALSE]
+rownames(expr_anno) <- unname(probe_symbol[keep])
+
+expr_combined_g <- avereps(
+  expr_anno,
+  ID = rownames(expr_anno)
+)
+
+
+# sample intersection
+common_samples <- intersect(rownames(sample_info), colnames(expr_combined_g))
+expr_before <- expr_combined_g[, common_samples, drop = FALSE]
+sample_info <- sample_info[common_samples, , drop = FALSE]
 
 
 # correction
-expr_normalized <- normalizeBetweenArrays(
-  expr_combined,
-  method = "quantile"
-)
-
 mod <- model.matrix(~group, data = sample_info)
 
-expr_combat <- ComBat(
-  dat = expr_normalized,
+expr_after <- ComBat(
+  dat = expr_before,
   batch = sample_info$batch,
   mod = mod
 )
@@ -137,12 +136,12 @@ plot_box <- function(expr, sample_info) {
         size = 6
       )
     )
-  
+
   return(p)
 }
 
-plot_box(expr_combined, sample_info)
-plot_box(expr_combat, sample_info)
+plot_box(expr_before, sample_info)
+plot_box(expr_after, sample_info)
 
 # PCA plot
 plot_pca <- function(expr, sample_info) {
@@ -163,11 +162,11 @@ plot_pca <- function(expr, sample_info) {
   return(p)
 }
 
-plot_pca(expr_combined, sample_info)
-plot_pca(expr_combat, sample_info)
+plot_pca(expr_before, sample_info)
+plot_pca(expr_after, sample_info)
 
 
 # save objects
-saveRDS(expr_combat, file = "data/processed/expr.rds")
+saveRDS(expr_after, file = "data/processed/expr.rds")
 saveRDS(sample_info["group"], file = "data/processed/pd.rds")
 write.csv(sample_info, file = "results/tables/sample_info.csv")
