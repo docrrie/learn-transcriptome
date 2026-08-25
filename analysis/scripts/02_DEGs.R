@@ -17,6 +17,8 @@ res_DEG <- get_deg(
   entriz = TRUE
 )
 
+rownames(res_DEG) <- rownames(expr)
+
 # volcano plot
 # top_idx <- order(abs(res_DEG$logFC), decreasing = TRUE)[1:10]
 # top_genes <- res_DEG$symbol[top_idx]
