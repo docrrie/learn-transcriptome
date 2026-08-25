@@ -18,14 +18,15 @@ res_DEG <- get_deg(
 )
 
 # volcano plot
-top_idx <- order(abs(res_DEG$logFC), decreasing = TRUE)[1:10]
-top_genes <- res_DEG$symbol[top_idx]
+# top_idx <- order(abs(res_DEG$logFC), decreasing = TRUE)[1:10]
+# top_genes <- res_DEG$symbol[top_idx]
 
 EnhancedVolcano(
   res_DEG,
 
-  lab = res_DEG$symbol,
-  selectLab = top_genes,
+  # lab = res_DEG$symbol,
+  # selectLab = top_genes,
+  lab = rep("", nrow(res_DEG)),
 
   x = "logFC",
   y = "adj.P.Val",
