@@ -2,9 +2,10 @@ suppressPackageStartupMessages({
   library(GEOquery) # get GEO data
   library(hugene10sttranscriptcluster.db) # annotate probes
   library(limma) # avereps(), normalizeBetweenArrays()
-  library(FactoMineR) # PCA
-  library(factoextra) # PCA plot
   library(sva) # ComBat
+  library(FactoMineR) # PCA
+  library(factoextra) # plot
+  library(ggsci)
 })
 
 # get GEO data
@@ -105,7 +106,45 @@ expr_combat <- ComBat(
 )
 
 
-# generate PCA plots
+# box plot
+plot_box <- function(expr, sample_info) {
+  expr_long <- stack(as.data.frame(expr))
+  colnames(expr_long) <- c("value", "sample")
+
+  expr_long$batch <- factor(
+    sample_info$batch[
+      match(expr_long$sample, colnames(expr))
+    ]
+  )
+
+  p <- ggplot(expr_long, aes(x = sample, y = value, colour = batch)) +
+    geom_boxplot(
+      outlier.shape = NA
+    ) +
+    scale_colour_npg() +
+    labs(
+      x = "",
+      y = "Expression",
+      colour = "Batch"
+    ) +
+    theme(
+      text = element_text(family = "Arial"),
+      axis.text.x = element_text(
+        angle = 45,
+        hjust = 1,
+        vjust = 0.5,
+        margin = margin(t = -10),
+        size = 6
+      )
+    )
+  
+  return(p)
+}
+
+plot_box(expr_combined, sample_info)
+plot_box(expr_combat, sample_info)
+
+# PCA plot
 plot_pca <- function(expr, sample_info) {
   res_pca <- PCA(t(expr), scale.unit = FALSE, graph = FALSE)
 
@@ -116,19 +155,19 @@ plot_pca <- function(expr, sample_info) {
     ellipse.level = 0.95,
     label = "none",
     title = ""
-  )
+  ) +
+    scale_colour_npg() +
+    scale_fill_npg() +
+    theme(text = element_text(family = "Arial"))
 
   return(p)
 }
 
-p01 <- plot_pca(expr_combined, sample_info)
-p02 <- plot_pca(expr_combat, sample_info)
+plot_pca(expr_combined, sample_info)
+plot_pca(expr_combat, sample_info)
 
 
 # save objects
 saveRDS(expr_combat, file = "data/processed/expr.rds")
 saveRDS(sample_info["group"], file = "data/processed/pd.rds")
 write.csv(sample_info, file = "results/tables/sample_info.csv")
-
-saveRDS(p01, file = "data/processed/p01_PCA_before.rds")
-saveRDS(p02, file = "data/processed/p02_PCA_after.rds")
