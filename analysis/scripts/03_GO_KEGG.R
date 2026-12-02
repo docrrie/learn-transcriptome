@@ -4,62 +4,55 @@ suppressPackageStartupMessages({
   library(ggplot2)
 })
 
-DEG_all <- readRDS("data/processed/DEG_all.rds")
-DEG_sig <- readRDS("data/processed/DEG_sig.rds")
+res_DEG <- readRDS("data/processed/res_DEG.rds")
 
-up <- rownames(subset(DEG_sig, change == "up"))
-down <- rownames(subset(DEG_sig, change == "down"))
-
+up <- subset(res_DEG, change == "up")$ENTREZID
+down <- subset(res_DEG, change == "down")$ENTREZID
+bg <- res_DEG$ENTREZID
 
 run_ORA <- function(DEG_list, bg_list) {
-  DEG_entrez <- bitr(
-    DEG_list,
-    fromType = "SYMBOL",
-    toType = "ENTREZID",
-    OrgDb = org.Hs.eg.db
-  )$ENTREZID
-
-  bg_entrez <- bitr(
-    bg_list,
-    fromType = "SYMBOL",
-    toType = "ENTREZID",
-    OrgDb = org.Hs.eg.db
-  )$ENTREZID
-
   res_GO <- enrichGO(
-    gene = DEG_entrez,
-    universe = bg_entrez,
+    gene = DEG_list,
+    universe = bg_list,
     OrgDb = org.Hs.eg.db,
     ont = "ALL",
-    pvalueCutoff = 0.05,
+    pvalueCutoff = 1,
     qvalueCutoff = 1,
     readable = TRUE
   )
 
   res_KEGG <- enrichKEGG(
-    gene = DEG_entrez,
-    universe = bg_entrez,
-    pvalueCutoff = 0.05,
+    gene = DEG_list,
+    universe = bg_list,
+    pvalueCutoff = 1,
     qvalueCutoff = 1
   )
 
-  dotplot(
-    res_up[[1]],
+  return(list(res_GO, res_KEGG))
+}
+
+res_up <- run_ORA(up, bg)
+
+res_down <- run_ORA(down, bg)
+
+# dot plot
+plot_dot <- function(res) {
+  p1 <- dotplot(
+    res_GO,
     showCategory = 10,
     orderBy = "GeneRatio",
     split = "ONTOLOGY",
   ) +
     facet_grid(ONTOLOGY ~ ., scales = 'free_y')
 
-  dotplot(
-    res_up[[2]],
+  # print(p1)
+
+  p2 <- dotplot(
+    res_KEGG,
     showCategory = 10,
     orderBy = "GeneRatio"
   )
 
-  return(list(res_GO, res_KEGG))
+  # print(p2)
+  return(list(p1, p2))
 }
-
-res_up <- run_ORA(up, rownames(DEG_all))
-
-res_down <- run_ORA(down, rownames(DEG_all))

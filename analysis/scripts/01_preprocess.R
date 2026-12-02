@@ -60,8 +60,9 @@ group <- unname(c(
   lookup[pd_110147$`disease state:ch1`]
 ))
 
+
 sample_info <- data.frame(
-  row.names = colnames(expr_combined),
+  row.names = colnames(expr_combined), # 不稳健
   batch = factor(batch, levels = c("GSE32537", "GSE110147")),
   group = factor(group, levels = c("control", "case"))
 )
